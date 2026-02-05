@@ -72,20 +72,27 @@ class WhereFilterMetric(ProtocolHint[QueryInterfaceMetric]):
         self._rendered_spec_tracker.record_rendered_spec(resolved_spec)
         column_association = self._column_association_resolver.resolve_spec(resolved_spec.spec)
 
-        if any(group_by_ref.element_name == METRIC_TIME_ELEMENT_NAME for group_by_ref in self._group_by):
+        for metric_time_group_by_ref in self._group_by:
+            if metric_time_group_by_ref.element_name != METRIC_TIME_ELEMENT_NAME:
+                continue
+            if metric_time_group_by_ref.time_granularity_name is None:
+                raise InvalidQuerySyntax(
+                    "Metric filters that include metric_time in group_by must specify a grain "
+                    "(e.g. metric_time__day)."
+                )
+
             metric_time_call_parameter_set = TimeDimensionCallParameterSet(
-                entity_path=(),
+                entity_path=metric_time_group_by_ref.entity_links,
                 time_dimension_reference=TimeDimensionReference(METRIC_TIME_ELEMENT_NAME),
-                time_granularity_name=None,
+                time_granularity_name=metric_time_group_by_ref.time_granularity_name,
                 date_part=None,
             )
             metric_time_spec_key = ResolvedSpecLookUpKey(
                 filter_location=self._where_filter_location,
                 call_parameter_set=metric_time_call_parameter_set,
             )
-            if self._resolved_spec_lookup.spec_resolution_exists(metric_time_spec_key):
-                metric_time_spec = self._resolved_spec_lookup.checked_resolved_spec(metric_time_spec_key)
-                self._rendered_spec_tracker.record_rendered_spec(metric_time_spec)
+            metric_time_spec = self._resolved_spec_lookup.checked_resolved_spec(metric_time_spec_key)
+            self._rendered_spec_tracker.record_rendered_spec(metric_time_spec)
 
         return column_association.column_name
 

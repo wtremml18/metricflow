@@ -928,7 +928,7 @@ metric:
   type: simple
   type_params:
     measure: listings
-  filter: "{{ Metric('bookings', ['listing', 'metric_time']) }} > 2"
+  filter: "{{ Metric('bookings', ['listing', 'metric_time__day']) }} > 2"
 ---
 metric:
   name: popular_listing_bookings_per_booker
