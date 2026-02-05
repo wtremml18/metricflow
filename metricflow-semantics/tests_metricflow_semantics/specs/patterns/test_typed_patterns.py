@@ -161,7 +161,10 @@ def test_group_by_metric_pattern(specs: Sequence[LinkableInstanceSpec]) -> None:
 def test_group_by_metric_pattern_with_metric_time(specs: Sequence[LinkableInstanceSpec]) -> None:  # noqa: D103
     pattern = GroupByMetricPattern.from_call_parameter_set(
         MetricCallParameterSet(
-            group_by=(GroupByItemReference("listing"), GroupByItemReference("metric_time")),
+            group_by=(
+                GroupByItemReference("listing"),
+                GroupByItemReference("metric_time", time_granularity_name=TimeGranularity.DAY.value),
+            ),
             metric_reference=MetricReference(element_name="bookings"),
         )
     )
@@ -173,6 +176,16 @@ def test_group_by_metric_pattern_with_metric_time(specs: Sequence[LinkableInstan
             metric_subquery_entity_links=(EntityReference("listing"),),
         ),
     )
+
+
+def test_group_by_metric_pattern_requires_metric_time_grain() -> None:  # noqa: D103
+    with pytest.raises(UnableToSatisfyQueryError, match="require an explicit metric_time grain"):
+        GroupByMetricPattern.from_call_parameter_set(
+            MetricCallParameterSet(
+                group_by=(GroupByItemReference("listing"), GroupByItemReference("metric_time")),
+                metric_reference=MetricReference(element_name="bookings"),
+            )
+        )
 
 
 def test_group_by_metric_pattern_rejects_non_metric_time_grain() -> None:  # noqa: D103

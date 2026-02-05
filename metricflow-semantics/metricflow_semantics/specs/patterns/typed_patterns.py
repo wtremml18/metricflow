@@ -190,6 +190,10 @@ class GroupByMetricPattern(EntityLinkPattern):
             raise UnableToSatisfyQueryError(
                 "Metric filters require exactly one non-metric_time group by item, with optional metric_time."
             )
+        if len(metric_time_group_bys) == 1 and metric_time_group_bys[0].time_granularity_name is None:
+            raise UnableToSatisfyQueryError(
+                "Metric filters require an explicit metric_time grain in group_by (e.g. metric_time__day)."
+            )
         group_by = non_metric_time_group_bys[0]
         if group_by.time_granularity_name is not None:
             raise UnableToSatisfyQueryError("Metric filters only support metric_time as a time dimension in group_by.")

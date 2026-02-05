@@ -323,6 +323,18 @@ def test_parse_and_validate_where_constraint_metric_time(
         )
 
 
+def test_parse_and_validate_metric_filter_requires_metric_time_grain(
+    bookings_query_parser: MetricFlowQueryParser,
+) -> None:
+    """Test that metric filters require an explicit grain for metric_time in group_by."""
+    with pytest.raises(InvalidQueryException, match="explicit grain"):
+        bookings_query_parser.parse_and_validate_query(
+            metric_names=["bookings"],
+            group_by_names=[MTD],
+            where_constraint_strs=["{{ Metric('bookings', ['listing', 'metric_time']) }} > 2"],
+        )
+
+
 def test_parse_and_validate_metric_constraint_dims(
     request: FixtureRequest,
     mf_test_configuration: MetricFlowTestConfiguration,
