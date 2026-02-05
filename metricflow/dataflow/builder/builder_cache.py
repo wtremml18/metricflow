@@ -23,8 +23,7 @@ class FindSourceNodeRecipeParameterSet:
     linkable_spec_set: LinkableSpecSet
     predicate_pushdown_state: PredicatePushdownState
     spec_properties: Optional[SimpleMetricInputSpecProperties]
-    group_by_metric_specs_with_metric_time: Tuple[GroupByMetricSpec, ...] = ()
-    metric_time_spec_for_group_by_metrics: Optional[TimeDimensionSpec] = None
+    group_by_metric_to_metric_time_spec_pairs: Tuple[Tuple[GroupByMetricSpec, TimeDimensionSpec], ...] = ()
 
 
 @dataclass(frozen=True)
