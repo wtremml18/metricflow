@@ -110,7 +110,7 @@ def test_metric_time_filter_ignored_without_query_time(
     dataflow_to_sql_converter: DataflowToSqlPlanConverter,
     query_parser: MetricFlowQueryParser,
 ) -> None:
-    """Tests metric_time in a metric filter when the query has no time dimension."""
+    """Tests metric filters apply metric_time grain even when the query has no time dimension."""
     query_spec = query_parser.parse_and_validate_query(
         metric_names=("active_listings_with_metric_time",),
     ).query_spec

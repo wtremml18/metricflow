@@ -75,13 +75,13 @@ def test_query_with_metric_in_where_filter_with_metric_time(
     dataflow_to_sql_converter: DataflowToSqlPlanConverter,
     query_parser: MetricFlowQueryParser,
 ) -> None:
-    """Tests a query with a metric in the query-level where filter using metric_time."""
+    """Tests a query with a metric in the query-level where filter using explicit metric_time grain."""
     query_spec = query_parser.parse_and_validate_query(
         metric_names=("listings",),
         group_by_names=("metric_time__day",),
         where_constraints=[
             PydanticWhereFilter(
-                where_sql_template="{{ Metric('bookings', ['listing', 'metric_time']) }} > 2",
+                where_sql_template="{{ Metric('bookings', ['listing', 'metric_time__day']) }} > 2",
             )
         ],
     ).query_spec
@@ -105,7 +105,7 @@ def test_query_with_metric_in_where_filter_with_metric_time_grain(
     dataflow_to_sql_converter: DataflowToSqlPlanConverter,
     query_parser: MetricFlowQueryParser,
 ) -> None:
-    """Tests that metric_time grains in filters align to the query's granularity."""
+    """Tests metric_time in metric filters uses the explicit grain, not the query grain."""
     query_spec = query_parser.parse_and_validate_query(
         metric_names=("listings",),
         group_by_names=("metric_time__month",),

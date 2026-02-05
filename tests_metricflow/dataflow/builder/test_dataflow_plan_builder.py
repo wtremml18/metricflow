@@ -1320,11 +1320,11 @@ def test_metric_in_query_where_filter_with_metric_time(
     query_parser: MetricFlowQueryParser,
     create_source_tables: bool,
 ) -> None:
-    """Test querying a metric filter with metric_time included in group by."""
+    """Test querying a metric filter with explicit metric_time grain in group by."""
     query_spec = query_parser.parse_and_validate_query(
         metric_names=("listings",),
         group_by_names=("metric_time__day",),
-        where_constraint_strs=["{{ Metric('bookings', ['listing', 'metric_time'])}} > 2"],
+        where_constraint_strs=["{{ Metric('bookings', ['listing', 'metric_time__day'])}} > 2"],
     ).query_spec
     dataflow_plan = dataflow_plan_builder.build_plan(query_spec)
 
