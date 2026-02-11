@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cached_property
 from typing import Tuple
 
@@ -13,6 +13,7 @@ from metricflow_semantics.semantic_graph.attribute_resolution.group_by_item_set 
 from metricflow_semantics.specs.instance_spec import LinkableInstanceSpec
 from metricflow_semantics.specs.linkable_spec_set import LinkableSpecSet
 from metricflow_semantics.specs.spec_set import InstanceSpecSet
+from metricflow_semantics.specs.where_filter.metric_filter_group_by import MetricFilterTimeBinding
 from metricflow_semantics.sql.sql_bind_parameters import SqlBindParameterSet
 from metricflow_semantics.toolkit.merger import Mergeable
 
@@ -50,6 +51,11 @@ class WhereFilterSpec(Mergeable, SerializableDataclass):
     where_sql: str
     bind_parameters: SqlBindParameterSet
     element_set: GroupByItemSet
+    metric_filter_time_bindings: Tuple[MetricFilterTimeBinding, ...] = field(
+        default=(),
+        compare=False,
+        repr=False,
+    )
 
     @cached_property
     def linkable_spec_set(self) -> LinkableSpecSet:
@@ -78,6 +84,7 @@ class WhereFilterSpec(Mergeable, SerializableDataclass):
             where_sql=f"({self.where_sql}) AND ({other.where_sql})",
             bind_parameters=self.bind_parameters.merge(other.bind_parameters),
             element_set=self.element_set.union(other.element_set),
+            metric_filter_time_bindings=self.metric_filter_time_bindings + other.metric_filter_time_bindings,
         )
 
     @classmethod
@@ -91,4 +98,5 @@ class WhereFilterSpec(Mergeable, SerializableDataclass):
             where_sql="TRUE",
             bind_parameters=SqlBindParameterSet(),
             element_set=GroupByItemSet(),
+            metric_filter_time_bindings=(),
         )

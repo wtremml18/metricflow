@@ -111,6 +111,7 @@ class WhereSpecFactory:
                     where_sql=where_sql,
                     bind_parameters=SqlBindParameterSet(),
                     element_set=GroupByItemSet.create(*rendered_spec_tracker.rendered_specs),
+                    metric_filter_time_bindings=rendered_spec_tracker.metric_filter_time_bindings,
                 )
             )
 

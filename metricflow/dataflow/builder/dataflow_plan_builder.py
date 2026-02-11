@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-import re
 import time
 from typing import Dict, FrozenSet, Iterable, List, Optional, Sequence, Set, Tuple, Union
 
@@ -1053,49 +1052,23 @@ class DataflowPlanBuilder:
         ), "Non-additive dimension can only be a time dimension, if specified."
         return queried_time_dimension_spec
 
-    @staticmethod
-    def _where_sql_references_column(where_sql: str, column_name: str) -> bool:
-        """Return True if the rendered SQL references the column alias."""
-        return re.search(rf"\b{re.escape(column_name)}\b", where_sql) is not None
-
-    def _unreferenced_metric_time_specs(self, filter_spec: WhereFilterSpec) -> Tuple[TimeDimensionSpec, ...]:
-        """Return metric_time specs that are present but not referenced in the SQL."""
-        unreferenced_specs: List[TimeDimensionSpec] = []
-        for time_dimension_spec in filter_spec.linkable_spec_set.metric_time_specs:
-            column_name = self._column_association_resolver.resolve_spec(time_dimension_spec).column_name
-            if not self._where_sql_references_column(filter_spec.where_sql, column_name):
-                unreferenced_specs.append(time_dimension_spec)
-        return tuple(unreferenced_specs)
-
     def _group_by_metric_to_metric_time_spec_pairs(
         self, filter_specs: Sequence[WhereFilterSpec]
     ) -> Tuple[Tuple[GroupByMetricSpec, TimeDimensionSpec], ...]:
-        """Map group-by metric specs in filters to the metric_time spec used for joining."""
+        """Map group-by metric specs in filters to metric_time specs used for joining metric subqueries."""
         metric_time_specs_by_group_by_metric_spec: Dict[GroupByMetricSpec, TimeDimensionSpec] = {}
         for filter_spec in filter_specs:
-            unreferenced_metric_time_specs = self._unreferenced_metric_time_specs(filter_spec)
-            if len(unreferenced_metric_time_specs) == 0:
-                continue
-            if len(unreferenced_metric_time_specs) > 1:
-                raise UnableToSatisfyQueryError(
-                    "Metric filters support at most one metric_time group_by item per filter."
-                )
-
-            unreferenced_metric_time_spec = unreferenced_metric_time_specs[0]
-            if unreferenced_metric_time_spec.time_granularity_name is None:
-                raise UnableToSatisfyQueryError(
-                    "Metric filters that include metric_time in group_by must specify a grain "
-                    "(e.g. metric_time__day)."
-                )
-            for group_by_metric_spec in filter_spec.linkable_spec_set.group_by_metric_specs:
+            for metric_filter_time_binding in filter_spec.metric_filter_time_bindings:
+                group_by_metric_spec = metric_filter_time_binding.group_by_metric_spec
+                metric_time_spec = metric_filter_time_binding.metric_time_spec
                 existing_metric_time_spec = metric_time_specs_by_group_by_metric_spec.get(group_by_metric_spec)
-                if existing_metric_time_spec is not None and existing_metric_time_spec != unreferenced_metric_time_spec:
+                if existing_metric_time_spec is not None and existing_metric_time_spec != metric_time_spec:
                     raise UnableToSatisfyQueryError(
                         "Metric filters using the same metric and entity group_by must use a consistent metric_time "
                         "grain."
                     )
 
-                metric_time_specs_by_group_by_metric_spec[group_by_metric_spec] = unreferenced_metric_time_spec
+                metric_time_specs_by_group_by_metric_spec[group_by_metric_spec] = metric_time_spec
 
         return tuple(metric_time_specs_by_group_by_metric_spec.items())
 

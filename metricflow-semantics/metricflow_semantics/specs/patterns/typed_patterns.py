@@ -9,8 +9,6 @@ from dbt_semantic_interfaces.call_parameter_sets import (
     MetricCallParameterSet,
     TimeDimensionCallParameterSet,
 )
-from dbt_semantic_interfaces.naming.keywords import METRIC_TIME_ELEMENT_NAME
-from dbt_semantic_interfaces.references import EntityReference
 from dbt_semantic_interfaces.type_enums.date_part import DatePart
 from typing_extensions import override
 
@@ -24,6 +22,10 @@ from metricflow_semantics.specs.patterns.entity_link_pattern import (
     SpecPatternParameterSet,
 )
 from metricflow_semantics.specs.spec_set import group_specs_by_type
+from metricflow_semantics.specs.where_filter.metric_filter_group_by import (
+    InvalidMetricFilterGroupByError,
+    MetricFilterGroupBySpec,
+)
 
 
 @dataclass(frozen=True)
@@ -176,28 +178,13 @@ class GroupByMetricPattern(EntityLinkPattern):
     def from_call_parameter_set(  # noqa: D102
         metric_call_parameter_set: MetricCallParameterSet,
     ) -> GroupByMetricPattern:
-        metric_time_group_bys = tuple(
-            group_by_ref
-            for group_by_ref in metric_call_parameter_set.group_by
-            if group_by_ref.element_name == METRIC_TIME_ELEMENT_NAME
-        )
-        non_metric_time_group_bys = tuple(
-            group_by_ref
-            for group_by_ref in metric_call_parameter_set.group_by
-            if group_by_ref.element_name != METRIC_TIME_ELEMENT_NAME
-        )
-        if len(metric_time_group_bys) > 1 or len(non_metric_time_group_bys) != 1:
-            raise UnableToSatisfyQueryError(
-                "Metric filters require exactly one non-metric_time group by item, with optional metric_time."
+        try:
+            metric_filter_group_by = MetricFilterGroupBySpec.from_group_by_references(
+                metric_call_parameter_set.group_by
             )
-        if len(metric_time_group_bys) == 1 and metric_time_group_bys[0].time_granularity_name is None:
-            raise UnableToSatisfyQueryError(
-                "Metric filters require an explicit metric_time grain in group_by (e.g. metric_time__day)."
-            )
-        group_by = non_metric_time_group_bys[0]
-        if group_by.time_granularity_name is not None:
-            raise UnableToSatisfyQueryError("Metric filters only support metric_time as a time dimension in group_by.")
-        metric_subquery_entity_links = group_by.entity_links + (EntityReference(group_by.element_name),)
+        except InvalidMetricFilterGroupByError as e:
+            raise UnableToSatisfyQueryError(str(e)) from e
+        metric_subquery_entity_links = metric_filter_group_by.metric_subquery_entity_links
         # Temp: we don't have a parameter to specify the join path from the outer query to the metric subquery,
         # so just use the last entity. Will need to add another param for that later.
         entity_links = metric_subquery_entity_links[-1:]

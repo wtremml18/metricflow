@@ -21,7 +21,13 @@ from metricflow_semantics.query.group_by_item.filter_spec_resolution.filter_spec
     ResolvedSpecLookUpKey,
 )
 from metricflow_semantics.specs.column_assoc import ColumnAssociationResolver
+from metricflow_semantics.specs.group_by_metric_spec import GroupByMetricSpec
 from metricflow_semantics.specs.rendered_spec_tracker import RenderedSpecTracker
+from metricflow_semantics.specs.time_dimension_spec import TimeDimensionSpec
+from metricflow_semantics.specs.where_filter.metric_filter_group_by import (
+    InvalidMetricFilterGroupByError,
+    MetricFilterGroupBySpec,
+)
 
 
 class WhereFilterMetric(ProtocolHint[QueryInterfaceMetric]):
@@ -71,20 +77,22 @@ class WhereFilterMetric(ProtocolHint[QueryInterfaceMetric]):
         resolved_spec = self._resolved_spec_lookup.checked_resolved_spec(resolved_spec_key)
         self._rendered_spec_tracker.record_rendered_spec(resolved_spec)
         column_association = self._column_association_resolver.resolve_spec(resolved_spec.spec)
+        if not isinstance(resolved_spec.spec, GroupByMetricSpec):
+            raise InvalidQuerySyntax(
+                "Metric(...) in where filters must resolve to a metric grouped by a single non-metric_time item."
+            )
 
-        for metric_time_group_by_ref in self._group_by:
-            if metric_time_group_by_ref.element_name != METRIC_TIME_ELEMENT_NAME:
-                continue
-            if metric_time_group_by_ref.time_granularity_name is None:
-                raise InvalidQuerySyntax(
-                    "Metric filters that include metric_time in group_by must specify a grain "
-                    "(e.g. metric_time__day)."
-                )
+        try:
+            metric_filter_group_by = MetricFilterGroupBySpec.from_group_by_references(self._group_by)
+        except InvalidMetricFilterGroupByError as e:
+            raise InvalidQuerySyntax(str(e)) from e
 
+        metric_time_group_by = metric_filter_group_by.metric_time_group_by
+        if metric_time_group_by is not None:
             metric_time_call_parameter_set = TimeDimensionCallParameterSet(
-                entity_path=metric_time_group_by_ref.entity_links,
+                entity_path=metric_time_group_by.entity_links,
                 time_dimension_reference=TimeDimensionReference(METRIC_TIME_ELEMENT_NAME),
-                time_granularity_name=metric_time_group_by_ref.time_granularity_name,
+                time_granularity_name=metric_time_group_by.time_granularity_name,
                 date_part=None,
             )
             metric_time_spec_key = ResolvedSpecLookUpKey(
@@ -93,6 +101,14 @@ class WhereFilterMetric(ProtocolHint[QueryInterfaceMetric]):
             )
             metric_time_spec = self._resolved_spec_lookup.checked_resolved_spec(metric_time_spec_key)
             self._rendered_spec_tracker.record_rendered_spec(metric_time_spec)
+            if not isinstance(metric_time_spec.spec, TimeDimensionSpec):
+                raise InvalidQuerySyntax(
+                    "Metric(...) in where filters resolved an invalid metric_time reference in group_by."
+                )
+            self._rendered_spec_tracker.record_metric_filter_time_binding(
+                group_by_metric_spec=resolved_spec.spec,
+                metric_time_spec=metric_time_spec.spec,
+            )
 
         return column_association.column_name
 
